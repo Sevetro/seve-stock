@@ -2,12 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import { differenceInDays } from 'date-fns';
 import { WebContents } from 'electron';
-import { load } from 'cheerio';
 
 import { dataCacheDirname } from './constants.js';
 import { TickersCache } from './types.js';
+import { parseWig140Symbols } from './tickers.utils.js';
 import { timestampParser } from './utils.js';
-import { staleTickersDays } from './config.js';
+import { minTickersCount, staleTickersDays } from './config.js';
 import { errors, isError } from '../shared-with-ui/errors.js';
 import { printAndSendError, printAndSendLog, printAndSendMsg } from '../utils/message.js';
 import { logs } from '../shared-with-ui/logs.js';
@@ -19,23 +19,7 @@ const pageWig140 = 'https://www.biznesradar.pl/gielda/indeks:WIG140';
 async function scrapWig140Symbols(webContents: WebContents) {
   try {
     const res = await fetch(pageWig140);
-    const html = await res.text();
-    const $ = load(html);
-
-    const matchedData: string[] = [];
-    $('tr[data-blink-soid]').each((_i, row) => {
-      const firstTd = $(row).find('td').first();
-      if (firstTd.length) {
-        const text = firstTd.text().trim();
-
-        const match = text.match(/^([A-Z0-9]{3})/);
-        if (match) matchedData.push(match[1]);
-      }
-    });
-
-    if (matchedData.length !== 140) throw new Error(errors.cantGetWig140);
-
-    return matchedData;
+    return parseWig140Symbols(await res.text());
   } catch (err) {
     printAndSendError(webContents, scrapWig140Symbols.name, err);
   }
@@ -51,7 +35,7 @@ async function fetchTickers(webContents: WebContents, yahooFinance: YahooFinance
     const tickers = (await yahooFinance.quote(yahooSymbols, { fields: ['shortName'] }))
       .map(({ symbol, shortName }) => ({ symbol: (symbol as string).slice(0, 3), name: shortName as string }));
 
-    if (tickers.length !== yahooSymbols.length) throw new Error(errors.cantGetYahooQuotes);
+    if (tickers.length < minTickersCount) throw new Error(errors.cantGetYahooQuotes);
 
     const today = new Date();
     const tickersWithTimestamp = {
@@ -68,7 +52,7 @@ async function fetchTickers(webContents: WebContents, yahooFinance: YahooFinance
   }
 }
 
-// either gets 140 tickers or undefined, no empty arrays
+// either gets at least minTickersCount tickers or undefined, no empty arrays
 export async function getTickers(webContents: WebContents, yahooFinance: YahooFinanceType) {
   try {
     const rawData = fs.readFileSync(tickersCachePath, 'utf-8');
