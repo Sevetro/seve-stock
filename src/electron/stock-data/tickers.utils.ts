@@ -19,3 +19,14 @@ export function parseWig140Symbols(html: string) {
 
   return symbols;
 }
+
+interface QuoteNames {
+  symbol: string;
+  longName?: string;
+  shortName?: string;
+}
+
+// For most GPW companies Yahoo returns shortName like "1AT C.XWAR PLN", so longName comes first.
+export function getCompanyName({ symbol, longName, shortName }: QuoteNames) {
+  return longName || shortName || symbol.slice(0, 3);
+}
