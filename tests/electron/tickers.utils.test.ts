@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseWig140Symbols } from '../../src/electron/stock-data/tickers.utils.js';
+import { getCompanyName, parseWig140Symbols } from '../../src/electron/stock-data/tickers.utils.js';
 import { errors } from '../../src/electron/shared-with-ui/errors.js';
 
 function wig140Page(count: number) {
@@ -9,6 +9,18 @@ function wig140Page(count: number) {
     ));
     return `<table><tr><th>Profil</th></tr>${rows.join('')}</table>`;
 }
+
+describe('company name', () => {
+    it('prefers the long name over a technical short name', () => {
+        expect(getCompanyName({ symbol: '1AT.WA', longName: 'Atal S.A.', shortName: '1AT C.XWAR PLN' }))
+            .toBe('Atal S.A.');
+    });
+
+    it('falls back to the short name and then to the ticker', () => {
+        expect(getCompanyName({ symbol: 'ALE.WA', shortName: 'ALLEGRO.EU SA' })).toBe('ALLEGRO.EU SA');
+        expect(getCompanyName({ symbol: 'ALE.WA' })).toBe('ALE');
+    });
+});
 
 describe('WIG140 page parsing', () => {
     it('reads the symbols from a complete list', () => {

@@ -5,7 +5,7 @@ import { WebContents } from 'electron';
 
 import { dataCacheDirname } from './constants.js';
 import { TickersCache } from './types.js';
-import { parseWig140Symbols } from './tickers.utils.js';
+import { getCompanyName, parseWig140Symbols } from './tickers.utils.js';
 import { timestampParser } from './utils.js';
 import { minTickersCount, staleTickersDays } from './config.js';
 import { errors, isError } from '../shared-with-ui/errors.js';
@@ -32,8 +32,11 @@ async function fetchTickers(webContents: WebContents, yahooFinance: YahooFinance
 
     const yahooSymbols = wig140Symbols.map(symbol => symbol + '.WA');
 
-    const tickers = (await yahooFinance.quote(yahooSymbols, { fields: ['shortName'] }))
-      .map(({ symbol, shortName }) => ({ symbol: (symbol as string).slice(0, 3), name: shortName as string }));
+    const tickers = (await yahooFinance.quote(yahooSymbols, { fields: ['longName', 'shortName'] }))
+      .map(({ symbol, longName, shortName }) => ({
+        symbol: symbol.slice(0, 3),
+        name: getCompanyName({ symbol, longName, shortName })
+      }));
 
     if (tickers.length < minTickersCount) throw new Error(errors.cantGetYahooQuotes);
 
